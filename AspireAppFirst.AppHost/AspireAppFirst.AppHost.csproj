@@ -1,0 +1,20 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.2.4">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>f774daa7-c857-4ad7-bc54-bf46fa71c843</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MessagePack" Version="3.1.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AspireAppFirst.ApiService\AspireAppFirst.ApiService.csproj" />
+    <ProjectReference Include="..\AspireAppFirst.Web\AspireAppFirst.Web.csproj" />
+  </ItemGroup>
+
+</Project>
