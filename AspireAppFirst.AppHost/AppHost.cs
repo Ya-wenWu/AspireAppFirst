@@ -1,7 +1,9 @@
 var builder = DistributedApplication.CreateBuilder(args);
+var redisConnectString = builder.AddConnectionString("GcpRedisCloud");
 
 var apiService = builder.AddProject<Projects.AspireAppFirst_ApiService>("apiservice")
-    .WithHttpHealthCheck("/health");
+    .WithHttpHealthCheck("/health")
+    .WithReference(redisConnectString);
 
 builder.AddProject<Projects.AspireAppFirst_Web>("webfrontend")
     .WithExternalHttpEndpoints()
