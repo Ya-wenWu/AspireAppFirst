@@ -14,8 +14,12 @@
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="MessagePack" Version="3.1.12" />
     <PackageReference Include="Microsoft.Agents.AI.Foundry" Version="1.28.0-preview.261106.1" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.9" />
-    <PackageReference Include="Microsoft.OpenApi" Version="3.11.0" />
+    <!-- 3. 【關鍵降級】將 10.0.9 降回穩定支援 2.x 的版本 -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0-preview.1.25080.5" />
+
+    <!-- 4. 【關鍵降級】將 3.11.0 降到 2.7.5 穩定版（Example 欄位允許自動生成的寫法） -->
+    <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
+
   </ItemGroup>
 
 </Project>
