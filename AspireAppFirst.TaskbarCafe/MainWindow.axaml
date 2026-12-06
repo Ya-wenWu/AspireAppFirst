@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:game="using:AspireAppFirst.TaskbarCafe.Game"
+        x:Class="AspireAppFirst.TaskbarCafe.MainWindow"
+        Title="Little Taskbar Cafe"
+        Width="480" Height="120"
+        CanResize="False"
+        SystemDecorations="None"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False">
+  <game:CafeScene x:Name="Scene" />
+</Window>

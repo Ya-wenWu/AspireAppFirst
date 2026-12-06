@@ -1,0 +1,8 @@
+FindWindow
+GetWindowRect
+SetWindowPos
+SHQueryUserNotificationState
+QUERY_USER_NOTIFICATION_STATE
+GetWindowLong
+SetWindowLong
+WINDOW_EX_STYLE
