@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+  pull-requests: read
+  security-events: write
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Secret scan (git history)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # `dotnet list package --vulnerable` 發現漏洞時 exit code 仍是 0,
+      # 所以要自己檢查輸出(等同 pip-audit --strict)
+      - name: Dependency audit
+        run: |
+          dotnet restore AspireAppFirst.slnx
+          dotnet list AspireAppFirst.slnx package --vulnerable --include-transitive 2>&1 | tee audit.txt
+          if grep -q "has the following vulnerable packages" audit.txt; then
+            echo "::error::Vulnerable NuGet packages found"
+            exit 1
+          fi
+
+  dependency-review:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+
+  build:
+    needs: security
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore AspireAppFirst.slnx
+
+      - name: Format check
+        run: dotnet format AspireAppFirst.slnx --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build AspireAppFirst.slnx --no-restore --configuration Release
+
+      # AppHost 需要 GcpRedisCloud 連線字串;CI 給假值,真正的連線字串只存在於本機 / 雲端設定
+      - name: Test
+        env:
+          ConnectionStrings__GcpRedisCloud: localhost:6379
+        run: >
+          dotnet test AspireAppFirst.slnx
+          --no-build --configuration Release
+          --collect:"XPlat Code Coverage"
+          --logger "console;verbosity=normal"
