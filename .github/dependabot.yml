@@ -7,6 +7,24 @@ updates:
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
+    groups:
+      # Aspire 各套件版本必須一起升級,分開升會造成版本衝突
+      aspire:
+        patterns:
+          - "Aspire.*"
+          - "CommunityToolkit.Aspire.*"
+      microsoft-extensions:
+        patterns:
+          - "Microsoft.Extensions.*"
+          - "Microsoft.AspNetCore.*"
+          - "Microsoft.OpenApi"
+      opentelemetry:
+        patterns:
+          - "OpenTelemetry*"
+      testing:
+        patterns:
+          - "NUnit*"
+          - "Microsoft.NET.Test.Sdk"
 
   - package-ecosystem: "github-actions"
     directory: "/"

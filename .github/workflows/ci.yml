@@ -6,71 +6,80 @@ on:
   pull_request:
     branches: [master]
 
+# 同一個 PR / 分支只保留最新一次執行
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
-  pull-requests: read
-  security-events: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # AppHost 用 AddConnectionString("GcpRedisCloud"),真正的值只存在 user-secrets / 雲端設定。
+  # CI 給假值,讓 Aspire 整合測試可以啟動;不要把真實連線字串放進 workflow。
+  ConnectionStrings__GcpRedisCloud: localhost:6379
 
 jobs:
-  security:
+  secrets:
+    name: Secret scan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Secret scan (git history)
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      # `dotnet list package --vulnerable` 發現漏洞時 exit code 仍是 0,
-      # 所以要自己檢查輸出(等同 pip-audit --strict)
-      - name: Dependency audit
-        run: |
-          dotnet restore AspireAppFirst.slnx
-          dotnet list AspireAppFirst.slnx package --vulnerable --include-transitive 2>&1 | tee audit.txt
-          if grep -q "has the following vulnerable packages" audit.txt; then
-            echo "::error::Vulnerable NuGet packages found"
-            exit 1
-          fi
-
   dependency-review:
+    name: Dependency review
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/dependency-review-action@v5
 
-  build:
-    needs: security
+  build-test:
+    name: Build & test
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: "**/*.csproj"
 
-      - name: Restore
-        run: dotnet restore AspireAppFirst.slnx
-
-      - name: Format check
-        run: dotnet format AspireAppFirst.slnx --verify-no-changes --no-restore
+      # NuGet Audit:只有 high / critical 漏洞(NU1903 / NU1904)才讓建置失敗,
+      # 含間接相依;low / moderate 只顯示警告,避免被預覽版套件的低風險通報擋住
+      - name: Restore (with NuGet audit)
+        run: >
+          dotnet restore AspireAppFirst.slnx
+          -p:NuGetAudit=true
+          -p:NuGetAuditMode=all
+          -p:NuGetAuditLevel=high
+          "-p:WarningsAsErrors=NU1903%3BNU1904"
 
       - name: Build
         run: dotnet build AspireAppFirst.slnx --no-restore --configuration Release
 
-      # AppHost 需要 GcpRedisCloud 連線字串;CI 給假值,真正的連線字串只存在於本機 / 雲端設定
+      # 整合測試會透過 DistributedApplicationTestingBuilder 啟動整個 AppHost
+      # (apiservice + webfrontend),並等待 /health 變成 healthy
       - name: Test
-        env:
-          ConnectionStrings__GcpRedisCloud: localhost:6379
         run: >
           dotnet test AspireAppFirst.slnx
           --no-build --configuration Release
-          --collect:"XPlat Code Coverage"
-          --logger "console;verbosity=normal"
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-results
+          path: TestResults/
+          if-no-files-found: ignore

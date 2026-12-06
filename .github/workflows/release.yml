@@ -6,21 +6,40 @@ on:
 
 permissions:
   contents: write
-  id-token: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  ConnectionStrings__GcpRedisCloud: localhost:6379
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
+      - name: Build & test
+        run: |
+          dotnet restore AspireAppFirst.slnx
+          dotnet build AspireAppFirst.slnx --no-restore --configuration Release
+          dotnet test AspireAppFirst.slnx --no-build --configuration Release
+
+      # 各服務各自發佈成 zip(部署目標確定後,可改成 `aspire publish` 或容器映像)
+      - name: Publish services
+        run: |
+          dotnet publish AspireAppFirst.ApiService -c Release -o out/apiservice
+          dotnet publish AspireAppFirst.Web -c Release -o out/webfrontend
+          (cd out/apiservice && zip -qr ../apiservice.zip .)
+          (cd out/webfrontend && zip -qr ../webfrontend.zip .)
+
       - name: Generate SBOM
         run: |
           dotnet tool install --global CycloneDX
-          dotnet restore AspireAppFirst.slnx
           dotnet CycloneDX AspireAppFirst.slnx --output . --filename sbom.json --json
 
       - name: Create Release
@@ -28,4 +47,6 @@ jobs:
         with:
           generate_release_notes: true
           files: |
+            out/apiservice.zip
+            out/webfrontend.zip
             sbom.json
